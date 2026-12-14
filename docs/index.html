@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Neural Market Microstructure Predictor: backtest demo</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { --ink:#14202b; --mute:#566474; --line:#d9dee5; --bg:#f6f7f9; --ok:#1c8a4e; --bad:#c23b3b; --acc:#1f5eff; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  main { max-width:900px; margin:0 auto; padding:20px 16px 40px; }
+  h1 { font-size:1.35rem; margin:0 0 10px; }
+  .banner { background:#fff4d6; border:1px solid #e2c36a; border-radius:8px; padding:10px 14px; margin:0 0 16px; font-size:.95rem; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:14px 16px; margin:0 0 16px; }
+  h2 { font-size:1rem; margin:0 0 8px; }
+  table { width:100%; border-collapse:collapse; font-size:.92rem; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); }
+  th { color:var(--mute); font-weight:600; }
+  td.n, th.n { text-align:right; font-variant-numeric:tabular-nums; }
+  .controls { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:0 0 10px; }
+  select, button { font:inherit; padding:6px 12px; border:1px solid var(--line); border-radius:8px; background:#fff; }
+  button.primary { background:var(--acc); color:#fff; border-color:var(--acc); cursor:pointer; }
+  input[type=range] { flex:1; min-width:160px; }
+  canvas { width:100%; height:300px; display:block; }
+  #readout { margin:8px 0 0; min-height:3em; }
+  .ok { color:var(--ok); } .bad { color:var(--bad); }
+  .small { color:var(--mute); font-size:.85rem; }
+  .legend span { margin-right:14px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Neural Market Microstructure Predictor: backtest demo</h1>
+  <p class="banner"><strong>Backtest demo, not live trading.</strong> This page replays predictions that were made earlier on saved historical prices. Nothing here is a live feed or a trading signal, and it is not investment advice.</p>
+
+  <section class="card" aria-labelledby="res">
+    <h2 id="res">Measured results on the held-out test period</h2>
+    <p class="small" id="meta"></p>
+    <table>
+      <thead><tr><th>Model</th><th class="n">Directional accuracy</th><th class="n">95% margin</th><th class="n">Parameters</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <p class="small" id="note"></p>
+  </section>
+
+  <section class="card" aria-labelledby="rp">
+    <h2 id="rp">Replay</h2>
+    <div class="controls">
+      <label>Stock <select id="tk"></select></label>
+      <button class="primary" id="play" type="button">Play</button>
+      <button id="reset" type="button">Reset</button>
+      <label class="small" style="flex:1;display:flex;gap:8px;align-items:center">Day <input id="day" type="range" min="0" value="0" aria-label="Day of the replay"></label>
+    </div>
+    <canvas id="cv" role="img" aria-label="Closing price with correct and wrong next-day predictions marked"></canvas>
+    <p class="small legend"><span><b class="ok">●</b> prediction was right</span><span><b class="bad">●</b> prediction was wrong</span></p>
+    <p id="readout" aria-live="polite"></p>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id), pct = x => (100 * x).toFixed(1) + "%";
+let DATA, tk, i = 0, timer = null;
+
+fetch("data.json").then(r => r.json()).then(d => {
+  DATA = d; const m = d.meta;
+  $("meta").textContent = `${m.tickers.length} stocks (${m.tickers.join(", ")}), ${m.n_features} technical indicators, ${m.window}-day input window. ` +
+    `Trained on ${m.train[0]} to ${m.train[1]} (${m.train[2]} samples). Tested on ${m.test[0]} to ${m.test[1]} (${m.test[2]} predictions) that the models never saw.`;
+  $("rows").innerHTML = ["LSTM", "CNN", "Attention", "Ensemble"].map(k => {
+    const x = m.metrics[k];
+    return `<tr><td>${k === "Ensemble" ? "Ensemble (average of the three, replayed below)" : k}</td><td class="n">${pct(x.acc)}</td><td class="n">±${(100 * x.ci95).toFixed(1)}</td><td class="n">${x.params ?? "n/a"}</td></tr>`;
+  }).join("") + `<tr><td>Always predict the more common direction</td><td class="n">${pct(m.majority_baseline)}</td><td class="n"></td><td class="n">0</td></tr>`;
+  $("note").textContent = "Directional accuracy is the share of days where the predicted up or down move matched the next day's actual move. On this small test set the models are statistically indistinguishable from the always-the-same-direction baseline.";
+  $("tk").innerHTML = m.tickers.map(t => `<option>${t}</option>`).join("");
+  $("tk").onchange = () => select($("tk").value);
+  select(m.tickers[0]);
+});
+
+function select(t) { tk = t; i = 0; stop(); $("day").max = DATA.series[t].length - 1; $("day").value = 0; draw(); }
+function stop() { clearInterval(timer); timer = null; $("play").textContent = "Play"; }
+$("play").onclick = () => {
+  if (timer) return stop();
+  if (i >= DATA.series[tk].length - 1) i = 0;
+  $("play").textContent = "Pause";
+  timer = setInterval(() => { if (++i >= DATA.series[tk].length - 1) stop(); $("day").value = i; draw(); }, 250);
+};
+$("reset").onclick = () => { stop(); i = 0; $("day").value = 0; draw(); };
+$("day").oninput = e => { stop(); i = +e.target.value; draw(); };
+addEventListener("resize", () => DATA && draw());
+
+function draw() {
+  const s = DATA.series[tk], cv = $("cv"), dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  cv.width = W * dpr; cv.height = H * dpr;
+  const g = cv.getContext("2d"); g.scale(dpr, dpr); g.clearRect(0, 0, W, H);
+  const lo = Math.min(...s.map(r => r.c)), hi = Math.max(...s.map(r => r.c)), pad = 34;
+  const X = k => pad + (W - pad - 10) * k / (s.length - 1), Y = c => H - 24 - (H - 44) * (c - lo) / (hi - lo || 1);
+  g.font = "12px system-ui"; g.fillStyle = "#566474";
+  g.fillText("$" + hi.toFixed(0), 2, 16); g.fillText("$" + lo.toFixed(0), 2, H - 26);
+  g.fillText(s[0].d, pad, H - 6); g.textAlign = "right"; g.fillText(s[s.length - 1].d, W - 10, H - 6); g.textAlign = "left";
+  const line = (to, color) => { g.beginPath(); s.slice(0, to + 1).forEach((r, k) => k ? g.lineTo(X(k), Y(r.c)) : g.moveTo(X(k), Y(r.c))); g.strokeStyle = color; g.lineWidth = 2; g.stroke(); };
+  line(s.length - 1, "#d9dee5"); line(i, "#14202b");
+  let hit = 0;
+  for (let k = 0; k <= i; k++) {
+    const ok = (s[k].p >= .5) === !!s[k].y; hit += ok;
+    g.fillStyle = ok ? "#1c8a4e" : "#c23b3b"; g.beginPath(); g.arc(X(k), Y(s[k].c), 3.5, 0, 7); g.fill();
+  }
+  const r = s[i], ok = (r.p >= .5) === !!r.y;
+  $("readout").innerHTML = `<b>${tk}, ${r.d}</b>, close $${r.c}. The day before, the ensemble said <b>${r.p >= .5 ? "up" : "down"}</b> (${pct(r.p >= .5 ? r.p : 1 - r.p)} confidence). ` +
+    `The market went <b>${r.y ? "up" : "down"}</b>: <b class="${ok ? "ok" : "bad"}">${ok ? "right" : "wrong"}</b>. ` +
+    `Running accuracy for ${tk}: ${hit}/${i + 1} = ${pct(hit / (i + 1))}.`;
+}
+</script>
+</body>
+</html>
