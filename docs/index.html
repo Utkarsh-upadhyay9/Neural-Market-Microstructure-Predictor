@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Next-day direction backtest · Neural Market Microstructure Predictor</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232f4bd8'/%3E%3Cpath d='M6 22l7-8 5 4 8-10' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#f6f6f3; --panel:#fff; --panel2:#efefeb; --ink:#14161a; --mute:#59606b; --line:#e0e0da;
+  --accent:#2f4bd8; --accent-soft:#e8ecfd; --ok:#17734a; --bad:#b3261e;
+  --warn-bg:#fdf2d0; --warn-ink:#5c4400; --warn-line:#ecd68a;
+  --shadow:0 1px 2px rgba(20,22,26,.06),0 6px 18px rgba(20,22,26,.05);
+  --ease:cubic-bezier(.22,1,.36,1);
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#101215; --panel:#171a1f; --panel2:#1e2228; --ink:#eceef1; --mute:#9aa1ad; --line:#2a2f37;
+  --accent:#8da2ff; --accent-soft:#1d2440; --ok:#4cc38a; --bad:#ff8077;
+  --warn-bg:#2b2410; --warn-ink:#f0d68a; --warn-line:#5a4a18;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 6px 18px rgba(0,0,0,.3);
+}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 1rem/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  -webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+::selection{background:var(--accent);color:#fff}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+.wrap{max-width:1120px;margin:0 auto;padding:28px 20px 56px}
+header{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:flex-end;justify-content:space-between;margin-bottom:20px}
+h1{margin:0;font-size:1.44rem;line-height:1.2;letter-spacing:-.02em;font-weight:650;text-wrap:balance}
+.sub{margin:6px 0 0;color:var(--mute);font-size:.875rem;max-width:62ch}
+.badge{display:inline-flex;align-items:center;gap:8px;background:var(--warn-bg);color:var(--warn-ink);border:1px solid var(--warn-line);
+  border-radius:999px;padding:6px 12px;font-size:.8125rem;font-weight:550;white-space:nowrap}
+.badge svg{width:16px;height:16px;flex:none}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 390px;gap:20px;align-items:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
+.pad{padding:18px 20px}
+h2{margin:0 0 2px;font-size:1rem;font-weight:650;letter-spacing:-.01em}
+.hint{margin:0;color:var(--mute);font-size:.8125rem}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0}
+.tab{font:inherit;font-size:.875rem;font-weight:550;color:var(--ink);background:var(--panel2);border:1px solid transparent;
+  border-radius:9px;padding:6px 10px;cursor:pointer;display:flex;align-items:baseline;gap:6px;transition:background .15s,border-color .15s}
+.tab small{color:var(--mute);font-weight:450;font-size:.75rem}
+.tab:hover{border-color:var(--line)}
+.tab[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.tab[aria-pressed=true] small{color:inherit;opacity:.75}
+canvas{display:block;width:100%;height:250px;cursor:pointer;touch-action:none}
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:10px}
+.btn{font:inherit;font-size:.875rem;font-weight:550;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:9px;
+  padding:7px 12px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:background .15s,transform .15s}
+.btn:hover{background:var(--panel2)}.btn:active{transform:translateY(1px)}
+.btn.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.primary:hover{opacity:.9;background:var(--ink)}
+.btn svg{width:14px;height:14px}
+input[type=range]{flex:1;min-width:140px;accent-color:var(--accent);height:24px}
+select{font:inherit;font-size:.875rem;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:6px 8px}
+.read{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-top:14px}
+.read>div{background:var(--panel);padding:10px 12px;min-width:0}
+.read dt{font-size:.75rem;color:var(--mute);margin:0 0 2px}
+.read dd{margin:0;font-weight:600;font-size:.9375rem}
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:.8125rem;font-weight:600;border-radius:999px;padding:2px 9px 2px 7px}
+.chip svg{width:13px;height:13px}
+.chip.ok{color:var(--ok);background:color-mix(in srgb,var(--ok) 13%,transparent)}
+.chip.bad{color:var(--bad);background:color-mix(in srgb,var(--bad) 13%,transparent)}
+.tally{margin:12px 0 0;font-size:.875rem}
+.tally b{font-weight:650}.tally span{color:var(--mute)}
+table{width:100%;border-collapse:collapse;font-size:.875rem}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);font-weight:400;vertical-align:middle}
+thead th{font-size:.75rem;color:var(--mute);font-weight:500;padding-top:0}
+tbody tr:last-child th,tbody tr:last-child td{border-bottom:0}
+th[scope=row]{font-weight:600}
+.n{text-align:right;white-space:nowrap}
+.log{margin-top:16px}
+.log tr.cur{background:var(--accent-soft)}
+.log td,.log th{padding:6px 8px}
+.log tr.cur td:first-child,.log tr.cur th:first-child{border-radius:8px 0 0 8px}.log tr.cur td:last-child{border-radius:0 8px 8px 0}
+.track{position:relative;height:22px;min-width:150px}
+.track i{position:absolute;display:block}
+.band{top:9px;height:4px;border-radius:2px;background:color-mix(in srgb,var(--accent) 35%,transparent)}
+.dot{top:5px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--panel)}
+.base{top:1px;bottom:1px;width:0;border-left:1.5px dashed var(--mute)}
+.coin{top:6px;height:10px;width:0;border-left:1px solid var(--line)}
+.axis{position:relative;height:14px;min-width:150px;font-size:.6875rem;color:var(--mute)}
+.axis span{position:absolute;transform:translateX(-50%)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:.75rem;color:var(--mute);margin:12px 0 0}
+.legend i{display:inline-block;vertical-align:middle;margin-right:5px}
+.takeaway{margin:14px 0 0;padding:12px 14px;background:var(--panel2);border-radius:10px;font-size:.875rem}
+.foot{margin:24px 0 0;color:var(--mute);font-size:.8125rem;max-width:80ch}
+.err{padding:24px;color:var(--bad)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media (max-width:900px){
+  .grid{grid-template-columns:1fr}
+  aside{order:-1}
+  .read{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .badge{white-space:normal}
+}
+@media (max-width:480px){.wrap{padding:18px 14px 40px}.pad{padding:14px}canvas{height:200px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-check" viewBox="0 0 16 16"><path d="M3 8.5l3.2 3L13 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-x" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-play" viewBox="0 0 16 16"><path d="M4.5 2.8v10.4l8.5-5.2z" fill="currentColor"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 16 16"><path d="M4 2.8h3v10.4H4zM9 2.8h3v10.4H9z" fill="currentColor"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 16 16"><path d="M10 3L5 8l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-next" viewBox="0 0 16 16"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-info" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 7.2v4M8 4.8v.1" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+</svg>
+<div class="wrap" id="app">
+  <header>
+    <div>
+      <h1>Next-day direction backtest</h1>
+      <p class="sub" id="sub">Neural Market Microstructure Predictor. Loading results…</p>
+    </div>
+    <span class="badge"><svg><use href="#i-info"/></svg>Backtest demo. Not live trading, not investment advice.</span>
+  </header>
+  <div class="grid">
+    <main class="card pad" aria-labelledby="h-replay">
+      <h2 id="h-replay">Replay the held-out days</h2>
+      <p class="hint">Each day the ensemble made its call the evening before. Scrub or play to see it against what the market did.</p>
+      <div class="tabs" id="tabs" role="group" aria-label="Ticker"></div>
+      <canvas id="chart" role="img" aria-label="Closing price with the model's right and wrong calls"></canvas>
+      <div class="ctl">
+        <button class="btn primary" id="play" type="button"><svg><use href="#i-play"/></svg><span>Play</span></button>
+        <button class="btn" id="prev" type="button" aria-label="Previous day"><svg><use href="#i-prev"/></svg></button>
+        <button class="btn" id="next" type="button" aria-label="Next day"><svg><use href="#i-next"/></svg></button>
+        <input id="scrub" type="range" min="0" value="0" aria-label="Day">
+        <label class="hint" for="speed">Speed</label>
+        <select id="speed"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select>
+      </div>
+      <dl class="read" id="read" aria-live="polite"></dl>
+      <p class="tally" id="tally"></p>
+      <table class="log" aria-label="Recent calls">
+        <thead><tr><th>Day</th><th>Model's call</th><th>Market</th><th>Result</th></tr></thead>
+        <tbody id="log"></tbody>
+      </table>
+    </main>
+    <aside class="card pad" aria-labelledby="h-res">
+      <h2 id="h-res">Held-out accuracy</h2>
+      <p class="hint" id="res-sub"></p>
+      <table style="margin-top:12px">
+        <thead><tr><th>Model</th><th class="n">Accuracy</th><th><div class="axis" id="axis"></div></th></tr></thead>
+        <tbody id="res"></tbody>
+      </table>
+      <p class="legend">
+        <span><i style="width:10px;height:10px;border-radius:50%;background:var(--accent)"></i>Measured</span>
+        <span><i style="width:16px;height:4px;border-radius:2px;background:color-mix(in srgb,var(--accent) 35%,transparent)"></i>95% range</span>
+        <span><i style="width:0;height:12px;border-left:1.5px dashed var(--mute)"></i>Always guess up</span>
+      </p>
+      <p class="takeaway" id="take"></p>
+    </aside>
+  </div>
+  <p class="foot" id="foot"></p>
+</div>
+<script>
+(function(){
+  var $=function(s){return document.querySelector(s)};
+  var SVG=function(n){return '<svg><use href="#i-'+n+'"/></svg>'};
+  var pct=function(v,d){return (v*100).toFixed(d==null?1:d)+'%'};
+  var fmt=function(d,y){return new Date(d+'T00:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',year:y?'numeric':undefined,timeZone:'UTC'})};
+  var D,S={t:null,i:0,timer:null};
+  var css=function(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim()};
+
+  fetch('data.json').then(function(r){if(!r.ok)throw 0;return r.json()}).then(init).catch(function(){
+    $('#app').innerHTML='<p class="err">Could not load the backtest data (data.json). Reload the page to try again.</p>';
+  });
+
+  function up(r){return r.p>=0.5}
+  function hit(r){return (up(r)?1:0)===r.y}
+
+  function init(d){
+    D=d;var m=d.meta,names=Object.keys(m.metrics);
+    $('#sub').textContent='Neural Market Microstructure Predictor · '+m.tickers.length+' US stocks · '+m.test[2]+' out-of-sample trading days, '+fmt(m.test[0])+' to '+fmt(m.test[1],true)+'.';
+    $('#res-sub').textContent='Share of days the next-day direction was right, on data the models never saw in training.';
+    // results
+    var lo0=0.40,hi0=0.75,pos=function(v){return ((v-lo0)/(hi0-lo0)*100).toFixed(2)+'%'};
+    $('#axis').innerHTML=[0.4,0.5,0.6,0.7].map(function(v){return '<span style="left:'+pos(v)+'">'+Math.round(v*100)+'</span>'}).join('');
+    var allReach=true,html='';
+    names.sort(function(a,b){return a==='Ensemble'?-1:b==='Ensemble'?1:0});
+    names.forEach(function(k){
+      var x=m.metrics[k],lo=x.acc-x.ci95,hi=x.acc+x.ci95;if(hi<m.majority_baseline)allReach=false;
+      html+='<tr><th scope="row">'+k+'</th><td class="n">'+pct(x.acc)+' <span class="hint">±'+(x.ci95*100).toFixed(1)+'</span></td><td><div class="track">'+
+        '<i class="coin" style="left:'+pos(.5)+'"></i><i class="base" style="left:'+pos(m.majority_baseline)+'"></i>'+
+        '<i class="band" style="left:'+pos(lo)+';width:'+((hi-lo)/(hi0-lo0)*100).toFixed(2)+'%"></i><i class="dot" style="left:'+pos(x.acc)+'"></i></div></td></tr>';
+    });
+    html+='<tr><th scope="row">Always up</th><td class="n">'+pct(m.majority_baseline)+'</td><td><div class="track"><i class="base" style="left:'+pos(m.majority_baseline)+'"></i></div></td></tr>';
+    $('#res').innerHTML=html;
+    var better=names.filter(function(k){return m.metrics[k].acc-m.metrics[k].ci95>m.majority_baseline});
+    $('#take').textContent=better.length?
+      'Beats always guessing up with room to spare: '+better.join(', ')+'.':
+      'Every model’s 95% range reaches the always-up line, so this test cannot tell them apart from guessing the more common direction. They were trained on '+m.train[2]+' days and tuned on '+m.val[2]+'; the figures above are the untouched '+m.test[2]+'.';
+    $('#foot').textContent='Inputs: '+m.n_features+' price and volume indicators over a '+m.window+'-day window. Split by date: train '+fmt(m.train[0])+' to '+fmt(m.train[1])+', validation to '+fmt(m.val[1])+', test to '+fmt(m.test[1],true)+'. The ensemble averages the LSTM, CNN and attention models. Calls are made once per day with no trading costs or position sizing, so this says nothing about profit.';
+    // tabs
+    $('#tabs').innerHTML=m.tickers.map(function(t){
+      var rows=d.series[t],h=rows.filter(hit).length;
+      return '<button class="tab" type="button" data-t="'+t+'" aria-pressed="false">'+t+'<small>'+pct(h/rows.length,0)+'</small></button>';
+    }).join('');
+    $('#tabs').addEventListener('click',function(e){var b=e.target.closest('.tab');if(b){stop();pick(b.dataset.t)}});
+    $('#play').addEventListener('click',toggle);
+    $('#prev').addEventListener('click',function(){stop();go(S.i-1)});
+    $('#next').addEventListener('click',function(){stop();go(S.i+1)});
+    $('#scrub').addEventListener('input',function(e){stop();go(+e.target.value)});
+    $('#speed').addEventListener('change',function(){if(S.timer){stop();toggle()}});
+    var cv=$('#chart'),seek=function(e){var r=cv.getBoundingClientRect(),n=D.series[S.t].length;stop();go(Math.round((e.clientX-r.left-PAD.l)/(r.width-PAD.l-PAD.r)*(n-1)))};
+    cv.addEventListener('pointerdown',function(e){cv.setPointerCapture(e.pointerId);seek(e);cv.onpointermove=seek});
+    cv.addEventListener('pointerup',function(){cv.onpointermove=null});
+    window.addEventListener('resize',draw);
+    matchMedia('(prefers-color-scheme:dark)').addEventListener('change',draw);
+    pick(m.tickers[0],true);
+  }
+
+  function pick(t,first){
+    S.t=t;var n=D.series[t].length;
+    document.querySelectorAll('.tab').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.t===t)});
+    var s=$('#scrub');s.max=n-1;
+    go(n-1);
+  }
+  function go(i){
+    var n=D.series[S.t].length;S.i=Math.max(0,Math.min(n-1,i));
+    $('#scrub').value=S.i;render();
+  }
+  function stop(){if(S.timer){clearInterval(S.timer);S.timer=null;setPlay(false)}}
+  function setPlay(on){$('#play').innerHTML=SVG(on?'pause':'play')+'<span>'+(on?'Pause':'Play')+'</span>'}
+  function toggle(){
+    if(S.timer){stop();return}
+    var n=D.series[S.t].length;if(S.i>=n-1)go(0);
+    setPlay(true);
+    S.timer=setInterval(function(){
+      if(S.i>=n-1){stop();return}go(S.i+1);
+    },450/+$('#speed').value);
+  }
+
+  var PAD={l:8,r:8,t:16,b:24};
+  function render(){
+    var rows=D.series[S.t],i=S.i,r=rows[i],c=up(r),h=hit(r);
+    var conf=Math.max(r.p,1-r.p);
+    var prev=i>0?rows[i-1].c:null;
+    $('#read').innerHTML=
+      '<div><dt>Day</dt><dd>'+fmt(r.d,true)+'</dd></div>'+
+      '<div><dt>Close</dt><dd>$'+r.c.toFixed(2)+'</dd></div>'+
+      '<div><dt>Call the evening before</dt><dd>'+(c?'Up':'Down')+' <span class="hint">'+pct(conf,0)+' sure</span></dd></div>'+
+      '<div><dt>What the market did</dt><dd>'+(r.y?'Up':'Down')+' <span class="chip '+(h?'ok':'bad')+'">'+SVG(h?'check':'x')+(h?'Right':'Wrong')+'</span></dd></div>';
+    var seen=rows.slice(0,i+1),hits=seen.filter(hit).length,ups=seen.filter(function(x){return x.y===1}).length;
+    $('#tally').innerHTML='<b>'+S.t+' so far: '+hits+' of '+seen.length+' calls right</b> <span>('+pct(hits/seen.length,0)+'). Always guessing up: '+ups+' of '+seen.length+'.</span>';
+    var out='';
+    for(var k=i;k>=Math.max(0,i-5);k--){
+      var x=rows[k],ok=hit(x);
+      out+='<tr'+(k===i?' class="cur"':'')+'><th scope="row">'+fmt(x.d)+'</th><td>'+(up(x)?'Up':'Down')+' <span class="hint">'+pct(Math.max(x.p,1-x.p),0)+'</span></td><td>'+(x.y?'Up':'Down')+'</td><td><span class="chip '+(ok?'ok':'bad')+'">'+SVG(ok?'check':'x')+(ok?'Right':'Wrong')+'</span></td></tr>';
+    }
+    $('#log').innerHTML=out;
+    draw();
+  }
+
+  function draw(){
+    if(!D||!S.t)return;
+    var cv=$('#chart'),dpr=window.devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;
+    cv.width=W*dpr;cv.height=H*dpr;
+    var g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
+    var rows=D.series[S.t],n=rows.length,i=S.i;
+    var mn=Math.min.apply(null,rows.map(function(r){return r.c})),mx=Math.max.apply(null,rows.map(function(r){return r.c})),pad=(mx-mn)*.12||1;mn-=pad;mx+=pad;
+    var X=function(k){return PAD.l+(W-PAD.l-PAD.r)*k/(n-1)},Y=function(v){return PAD.t+(H-PAD.t-PAD.b)*(1-(v-mn)/(mx-mn))};
+    var ink=css('--ink'),mute=css('--mute'),line=css('--line'),ok=css('--ok'),bad=css('--bad'),acc=css('--accent');
+    g.font='11px system-ui,sans-serif';g.textBaseline='alphabetic';
+    // gridlines + price labels
+    g.strokeStyle=line;g.lineWidth=1;g.fillStyle=mute;g.textAlign='left';
+    for(var k=0;k<3;k++){var v=mn+(mx-mn)*(k+.5)/3,y=Y(v);g.beginPath();g.moveTo(PAD.l,y);g.lineTo(W-PAD.r,y);g.stroke();g.fillText('$'+v.toFixed(0),PAD.l+2,y-4)}
+    g.textAlign='left';g.fillText(fmt(rows[0].d),PAD.l,H-6);g.textAlign='right';g.fillText(fmt(rows[n-1].d),W-PAD.r,H-6);
+    // line: future dim, past solid
+    var path=function(a,b){g.beginPath();for(var k=a;k<=b;k++){k===a?g.moveTo(X(k),Y(rows[k].c)):g.lineTo(X(k),Y(rows[k].c))}g.stroke()};
+    g.lineJoin='round';g.lineWidth=2;g.strokeStyle=mute;g.globalAlpha=.35;if(i<n-1)path(i,n-1);
+    g.globalAlpha=1;g.strokeStyle=ink;path(0,i);
+    // call markers
+    for(var k=0;k<=i;k++){
+      var x=X(k),y=Y(rows[k].c);
+      if(hit(rows[k])){g.fillStyle=ok;g.beginPath();g.arc(x,y,3.4,0,7);g.fill()}
+      else{g.strokeStyle=bad;g.lineWidth=2;g.beginPath();g.moveTo(x-3.4,y-3.4);g.lineTo(x+3.4,y+3.4);g.moveTo(x+3.4,y-3.4);g.lineTo(x-3.4,y+3.4);g.stroke()}
+    }
+    // cursor
+    g.strokeStyle=acc;g.lineWidth=1;g.setLineDash([3,3]);g.beginPath();g.moveTo(X(i),PAD.t-4);g.lineTo(X(i),H-PAD.b);g.stroke();g.setLineDash([]);
+    g.lineWidth=2;g.beginPath();g.arc(X(i),Y(rows[i].c),7,0,7);g.stroke();
+  }
+})();
+</script>
+</body>
+</html>
